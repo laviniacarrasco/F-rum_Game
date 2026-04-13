@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoMaster Pro v3 | Gincana Profissional</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;900&family=Plus+Jakarta+Sans:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --accent: #10b981;
+            --error: #ef4444;
+            --text: #f8fafc;
+            --azul: #3b82f6; --vermelho: #ef4444; --verde: #22c55e;
+            --amarelo: #eab308; --marrom: #78350f; --laranja: #f97316;
+        }
+
+        * { box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { 
+            background: var(--bg); color: var(--text); margin: 0; min-height: 100vh;
+            display: flex; flex-direction: column; align-items: center; padding: 20px;
+        }
+
+        .main-container { width: 100%; max-width: 1200px; }
+        
+        header { text-align: center; margin-bottom: 20px; position: relative; }
+        header h1 { 
+            font-family: 'Outfit', sans-serif; font-size: 3.5rem; margin: 0;
+            background: linear-gradient(135deg, #10b981, #3b82f6);
+        
+            font-weight: 900;
+        }
+
+        .btn-skip {
+            position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+            background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2);
+            padding: 10px 20px; border-radius: 12px; cursor: pointer; font-weight: 600;
+            transition: 0.3s;
+        }
+        .btn-skip:hover { background: var(--error); border-color: var(--error); }
+
+        .screen { 
+            display: none; background: var(--card); border-radius: 40px; 
+            padding: 40px; border: 1px solid rgba(255,255,255,0.05);
+            box-shadow: 0 40px 100px -20px rgba(0,0,0,0.7);
+        }
+        .active { display: block; animation: fadeIn 0.5s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .dashboard {
+            display: flex; justify-content: space-between; align-items: center;
+            background: rgba(0,0,0,0.2); padding: 20px 40px; border-radius: 20px;
+            margin-bottom: 30px; border: 1px solid rgba(255,255,255,0.05);
+        }
+        .player-tag { font-size: 2rem; font-weight: 900; font-family: 'Outfit'; color: var(--accent); }
+        .score-box { background: #fff; color: #000; padding: 8px 25px; border-radius: 12px; font-weight: 800; font-size: 1.2rem; }
+
+        /* PHASE 1: DRAG */
+        .drag-zone { display: flex; flex-direction: column; gap: 40px; }
+        .trash-source { 
+            display: flex; flex-wrap: wrap; gap: 15px; justify-content: center;
+            min-height: 120px; padding: 25px; background: rgba(0,0,0,0.3); border-radius: 25px;
+        }
+        .trash-card {
+            width: 200px; padding: 20px; background: #fff; color: #000;
+            border-radius: 15px; font-weight: 800; text-align: center; cursor: grab;
+            position: relative; transition: transform 0.2s;
+        }
+        .trash-card.locked { cursor: default; opacity: 0.7; filter: grayscale(0.4); }
+        
+        .status-dot {
+            position: absolute; top: -8px; right: -8px; width: 32px; height: 32px;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-size: 1.2rem; border: 3px solid var(--card);
+        }
+        .dot-correct { background: var(--verde); color: #fff; }
+        .dot-wrong { background: var(--error); color: #fff; }
+
+        .bins-container { 
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); 
+            gap: 15px;
+        }
+        .bin {
+            height: 220px; border-radius: 20px; display: flex; flex-direction: column;
+            align-items: center; justify-content: flex-end; padding: 15px;
+            font-weight: 900; transition: 0.3s; border: 3px solid transparent;
+        }
+        .bin.over { border-color: #fff; transform: scale(1.05); }
+
+        /* PHASE 2: MEMORY */
+        .memory-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px;
+            max-width: 700px; margin: 0 auto;
+        }
+        .m-card { aspect-ratio: 1/1; perspective: 1000px; cursor: pointer; }
+        .m-inner {
+            position: relative; width: 100%; height: 100%; text-align: center;
+            transition: transform 0.5s; transform-style: preserve-3d;
+        }
+        .m-card.flipped .m-inner { transform: rotateY(180deg); }
+        .m-front, .m-back {
+            position: absolute; width: 100%; height: 100%; backface-visibility: hidden;
+            border-radius: 15px; display: flex; align-items: center; justify-content: center;
+            font-size: 2.5rem; border: 2px solid rgba(255,255,255,0.1);
+        }
+        .m-back { background: #334155; color: var(--accent); font-weight: 900; }
+        .m-front { background: #fff; color: #000; transform: rotateY(180deg); }
+        .m-card.solved { cursor: default; pointer-events: none; }
+        .m-card.solved .m-inner { transform: rotateY(180deg); }
+
+        /* PHASE 3: ANAGRAMS */
+        .anagram-wrap { text-align: center; }
+        .scrambled { font-size: 4rem; font-weight: 900; letter-spacing: 12px; color: var(--accent); margin: 30px 0; }
+        .big-input {
+            width: 100%; max-width: 500px; background: rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.1);
+            padding: 20px; border-radius: 15px; color: #fff; font-size: 2rem; text-align: center;
+            font-weight: 700; outline: none; margin-bottom: 25px;
+        }
+
+        .btn-giant {
+            background: var(--accent); color: #000; border: none; padding: 20px 50px;
+            border-radius: 15px; font-size: 1.3rem; font-weight: 900; cursor: pointer;
+            transition: 0.3s;
+        }
+        .btn-giant:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(16, 185, 129, 0.3); }
+
+        .rank-item {
+            display: flex; justify-content: space-between; padding: 20px 30px;
+            background: rgba(255,255,255,0.05); border-radius: 15px; margin-bottom: 10px;
+            font-size: 1.5rem; font-weight: 800;
+        }
+        .gold { background: linear-gradient(90deg, #fbbf24, #d97706); color: #000; }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        <header>
+            <h1>ECOMASTER PRO</h1>
+            <button id="skip-btn" class="btn-skip" onclick="skipPhase()" style="display:none;">Pular Fase ⏭️</button>
+        </header>
+
+        <!-- SETUP -->
+        <div id="screen-setup" class="screen active">
+            <h2 style="text-align: center; font-size: 2rem;">Quantos Jogadores?</h2>
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-top: 30px;">
+                <button class="btn-giant" onclick="initGame(1)">1</button>
+                <button class="btn-giant" onclick="initGame(2)">2</button>
+                <button class="btn-giant" onclick="initGame(3)">3</button>
+                <button class="btn-giant" onclick="initGame(4)">4</button>
+                <button class="btn-giant" onclick="initGame(5)">5</button>
+                <button class="btn-giant" onclick="initGame(6)">6</button>
+            </div>
+        </div>
+
+        <!-- GAME -->
+        <div id="screen-game" class="screen">
+            <div class="dashboard">
+                <div class="player-tag" id="p-label">JOGADOR 1</div>
+                <div class="score-box" id="p-score">0 PTS</div>
+            </div>
+            <h2 id="phase-name" style="text-align: center; color: var(--azul); margin-bottom: 20px;">FASE 1</h2>
+            <div id="stage-canvas"></div>
+        </div>
+
+        <!-- RANKING -->
+        <div id="screen-ranking" class="screen">
+            <h2 style="text-align: center; font-size: 2.5rem; margin-bottom: 30px;">🏆 RESULTADO FINAL</h2>
+            <div id="ranking-list"></div>
+            <div style="text-align: center; margin-top: 30px;">
+                <button class="btn-giant" onclick="location.reload()">Jogar Novamente</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const Game = {
+            players: [],
+            currentP: 0,
+            phase: 1,
+            round: 1,
+            lockBoard: false, // Trava para o Jogo da Memória
+            
+            trashItems: [
+                { id: 0, n: 'PAPELÃO', t: 'azul', bin: null, status: 'idle' },
+                { id: 1, n: 'GARRAFA PET', t: 'vermelho', bin: null, status: 'idle' },
+                { id: 2, n: 'VIDRO QUEBRADO', t: 'verde', bin: null, status: 'idle' },
+                { id: 3, n: 'LATA DE REFRIGERANTE', t: 'amarelo', bin: null, status: 'idle' },
+                { id: 4, n: 'RESTOS DE COMIDA', t: 'marrom', bin: null, status: 'idle' },
+                { id: 5, n: 'BATERIA DE CELULAR', t: 'laranja', bin: null, status: 'idle' }
+            ],
+            
+            memoryCards: [],
+            flippedPair: [],
+            
+            anagrams: ['SUSTENTAVEL', 'RECICLAGEM', 'ECOSSISTEMA', 'BIODEGRADAVEL', 'PRESERVAÇÃO'],
+            
+            bins: [
+                { id: 'azul', n: 'PAPEL' }, { id: 'vermelho', n: 'PLÁSTICO' },
+                { id: 'verde', n: 'VIDRO' }, { id: 'amarelo', n: 'METAL' },
+                { id: 'marrom', n: 'ORGÂNICO' }, { id: 'laranja', n: 'PERIGOSO' }
+            ]
+        };
+
+        function initGame(n) {
+            for(let i=1; i<=n; i++) Game.players.push({ id: i, score: 0 });
+            
+            const icons = ['♻️','🌍','🔋','📄','🍾','🥫','🍎','💡'];
+            const deck = [...icons, ...icons].sort(() => Math.random() - 0.5);
+            Game.memoryCards = deck.map(icon => ({ icon, solved: false }));
+
+            document.getElementById('skip-btn').style.display = 'block';
+            showScreen('screen-game');
+            renderPhase();
+        }
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function skipPhase() {
+            if(!confirm("Deseja pular esta fase?")) return;
+            if(Game.phase === 1) { Game.phase = 2; Game.currentP = 0; }
+            else if(Game.phase === 2) { Game.phase = 3; Game.currentP = 0; }
+            else { showRanking(); return; }
+            renderPhase();
+        }
+
+        function nextTurn() {
+            Game.lockBoard = false;
+            Game.currentP = (Game.currentP + 1) % Game.players.length;
+            
+            // Verifica fim da Fase 1
+            if(Game.phase === 1 && Game.trashItems.every(i => i.status === 'correct')) {
+                alert("Fase 1 Concluída!"); Game.phase = 2; Game.currentP = 0;
+            } 
+            // Verifica fim da Fase 2
+            else if(Game.phase === 2 && Game.memoryCards.every(c => c.solved)) {
+                alert("Fase 2 Concluída!"); Game.phase = 3; Game.currentP = 0;
+            } 
+            // Verifica fim da Fase 3
+            else if(Game.phase === 3 && Game.round > 5) {
+                showRanking(); return;
+            }
+            
+            renderPhase();
+        }
+
+        function renderPhase() {
+            const p = Game.players[Game.currentP];
+            document.getElementById('p-label').textContent = `JOGADOR ${p.id}`;
+            document.getElementById('p-score').textContent = `${p.score} PTS`;
+            
+            const canvas = document.getElementById('stage-canvas');
+            canvas.innerHTML = '';
+
+            if(Game.phase === 1) renderDragPhase(canvas);
+            else if(Game.phase === 2) renderMemoryPhase(canvas);
+            else if(Game.phase === 3) renderAnagramPhase(canvas);
+        }
+
+        /* --- PHASE 1: DRAG --- */
+        function renderDragPhase(canvas) {
+            document.getElementById('phase-name').textContent = "FASE 1: DESCARTE";
+            const layout = document.createElement('div');
+            layout.className = 'drag-zone';
+            
+            const source = document.createElement('div');
+            source.className = 'trash-source';
+
+            const binsArea = document.createElement('div');
+            binsArea.className = 'bins-container';
+
+            Game.bins.forEach(bin => {
+                const bEl = document.createElement('div');
+                bEl.className = 'bin';
+                bEl.style.backgroundColor = `var(--${bin.id})`;
+                bEl.innerHTML = `<span style="font-size:0.7rem; opacity:0.6">${bin.n}</span>`;
+                
+                bEl.ondragover = e => { e.preventDefault(); bEl.classList.add('over'); };
+                bEl.ondragleave = () => bEl.classList.remove('over');
+                bEl.ondrop = e => {
+                    e.preventDefault();
+                    handleDrop(e.dataTransfer.getData('trashId'), bin.id);
+                };
+                
+                const itemInBin = Game.trashItems.find(i => i.bin === bin.id);
+                if(itemInBin) bEl.prepend(createTrashCard(itemInBin));
+                binsArea.appendChild(bEl);
+            });
+
+            Game.trashItems.filter(i => i.bin === null).forEach(item => {
+                source.appendChild(createTrashCard(item));
+            });
+
+            layout.appendChild(source); layout.appendChild(binsArea);
+            canvas.appendChild(layout);
+        }
+
+        function createTrashCard(item) {
+            const card = document.createElement('div');
+            card.className = `trash-card ${item.status === 'correct' ? 'locked' : ''}`;
+            card.textContent = item.n;
+            card.draggable = item.status !== 'correct';
+            
+            if(item.status !== 'idle') {
+                const icon = item.status === 'correct' ? '✓' : '✗';
+                const cls = item.status === 'correct' ? 'dot-correct' : 'dot-wrong';
+                card.innerHTML += `<div class="status-dot ${cls}">${icon}</div>`;
+            }
+
+            card.ondragstart = e => e.dataTransfer.setData('trashId', item.id);
+            return card;
+        }
+
+        function handleDrop(trashId, binId) {
+            const item = Game.trashItems.find(i => i.id == trashId);
+            if(!item || item.status === 'correct') return;
+
+            item.bin = binId;
+            if(item.t === binId) {
+                item.status = 'correct';
+                Game.players[Game.currentP].score += 50;
+            } else {
+                item.status = 'wrong';
+            }
+            nextTurn();
+        }
+
+        /* --- PHASE 2: MEMORY --- */
+        function renderMemoryPhase(canvas) {
+            document.getElementById('phase-name').textContent = "FASE 2: MEMÓRIA";
+            const grid = document.createElement('div');
+            grid.className = 'memory-grid';
+
+            Game.memoryCards.forEach((card, idx) => {
+                const cEl = document.createElement('div');
+                cEl.className = `m-card ${card.solved ? 'solved' : ''}`;
+                cEl.innerHTML = `
+                    <div class="m-inner">
+                        <div class="m-back">?</div>
+                        <div class="m-front">${card.icon}</div>
+                    </div>
+                `;
+                cEl.onclick = () => flipCard(idx, cEl);
+                grid.appendChild(cEl);
+            });
+            canvas.appendChild(grid);
+        }
+
+        function flipCard(idx, el) {
+            if(Game.lockBoard || Game.memoryCards[idx].solved || el.classList.contains('flipped')) return;
+
+            el.classList.add('flipped');
+            Game.flippedPair.push({ idx, el });
+
+            if(Game.flippedPair.length === 2) {
+                Game.lockBoard = true;
+                const [a, b] = Game.flippedPair;
+                
+                if(Game.memoryCards[a.idx].icon === Game.memoryCards[b.idx].icon) {
+                    Game.memoryCards[a.idx].solved = true;
+                    Game.memoryCards[b.idx].solved = true;
+                    Game.players[Game.currentP].score += 100;
+                    Game.flippedPair = [];
+                    setTimeout(nextTurn, 800);
+                } else {
+                    setTimeout(() => {
+                        a.el.classList.remove('flipped');
+                        b.el.classList.remove('flipped');
+                        Game.flippedPair = [];
+                        nextTurn();
+                    }, 1200);
+                }
+            }
+        }
+
+        /* --- PHASE 3: ANAGRAMS --- */
+        function renderAnagramPhase(canvas) {
+            document.getElementById('phase-name').textContent = `FASE 3: ANAGRAMA (${Game.round}/5)`;
+            const word = Game.anagrams[Game.round - 1];
+            const scrambled = word.split('').sort(() => Math.random() - 0.5).join('');
+
+            canvas.innerHTML = `
+                <div class="anagram-wrap">
+                    <div class="scrambled">${scrambled}</div>
+                    <input type="text" id="ana-input" class="big-input" placeholder="RESPOSTA..." autocomplete="off">
+                    <br>
+                    <button class="btn-giant" onclick="checkAnagram()">ENVIAR</button>
+                </div>
+            `;
+            setTimeout(() => document.getElementById('ana-input').focus(), 100);
+        }
+
+        function checkAnagram() {
+            const val = document.getElementById('ana-input').value.toUpperCase().trim();
+            if(val === Game.anagrams[Game.round - 1]) Game.players[Game.currentP].score += 150;
+            
+            if(Game.currentP === Game.players.length - 1) Game.round++;
+            nextTurn();
+        }
+
+        /* --- RANKING --- */
+        function showRanking() {
+            document.getElementById('skip-btn').style.display = 'none';
+            showScreen('screen-ranking');
+            const list = document.getElementById('ranking-list');
+            const sorted = [...Game.players].sort((a,b) => b.score - a.score);
+            list.innerHTML = sorted.map((p, i) => `
+                <div class="rank-item ${i === 0 ? 'gold' : ''}">
+                    <span>${i+1}º JOGADOR ${p.id}</span>
+                    <span>${p.score} PTS</span>
+                </div>
+            `).join('');
+        }
+    </script>
+</body>
+</html>
